@@ -11,13 +11,12 @@ app.use(cors());
 
 // Auth Routes & User Model Imports
 const authRoutes = require('./server/routes/authRoutes');
+const adminRoutes = require('./server/routes/adminRoutes'); // NEW
 const User = require('./server/models/User');
 
-// Direct Memory Server Connection (No External Setup Required)
 const connectDB = async () => {
   try {
     await mongoose.connect(process.env.MONGO_DB_URI);
-
     console.log('MongoDB Connected Successfully!');
   } catch (error) {
     console.error('MongoDB Connection Error:', error.message);
@@ -36,7 +35,7 @@ const validateUserInput = (req, res, next) => {
     });
   }
 
-const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(email)) {
     return res.status(400).json({
       success: false,
@@ -47,40 +46,32 @@ const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   next();
 };
 
-// 1. Separate Authentication Routes (/api/auth/register, /api/auth/login)
+// 1. Auth routes
 app.use('/api/auth', authRoutes);
 
-// 2. Direct Registration Route (With Hashing & Middleware Validation)
+// 1b. Admin routes (NEW) - admin dashboard ki real data
+app.use('/api/admin', adminRoutes);
+
+// 2. Direct Registration Route
 app.post('/api/users', validateUserInput, async (req, res) => {
   try {
     const { fullName, email, password, gradYear, userBio, avatarImage, teachSkills, learnSkills } = req.body;
 
     const existingUser = await User.findOne({ email });
     if (existingUser) {
-      return res.status(400).json({
-        success: false,
-        message: 'Email already exists!'
-      });
+      return res.status(400).json({ success: false, message: 'Email already exists!' });
     }
 
-    // Secure Password Hashing
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
     const newUser = new User({
-      fullName,
-      email,
-      password: hashedPassword,
-      gradYear,
-      userBio,
-      avatarImage,
-      teachSkills,
-      learnSkills
+      fullName, email, password: hashedPassword,
+      gradYear, userBio, avatarImage, teachSkills, learnSkills
     });
 
     await newUser.save();
 
-    // Hide password in output response
     const userResponse = newUser.toObject();
     delete userResponse.password;
 
